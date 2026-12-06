@@ -20,11 +20,12 @@
 | Item | Rule |
 |---|---|
 | Western font | Times New Roman |
-| CJK font | SimSun (only where a little Chinese appears) |
+| CJK font | Chinese builds (CJK detected in prose): SimSun as eastAsia font; English builds: eastAsia=TNR and Word falls back for the odd CJK character (rule added 2026-12-05) |
 | Size | 10.5 pt (五号, sz=21) |
 | Line spacing | double (line=480, lineRule=auto) |
 | Alignment | justified (jc=both) |
 | First-line indent | 210 twips (1 character, firstLineChars=100) |
+| Title block | Paragraphs between the `#` title and the first `##` heading (author line, affiliations, corresponding-author line): **no first-line indent, left-aligned** (added 2026-12-06; with the body indent the wrapped second line of the author list started flush left). E-mail links are plain text: Hyperlink character style = black, no underline (pandoc's default is blue accent1). |
 
 ## 3. Headings
 
@@ -33,8 +34,9 @@
 | Title | `#` | TNR 12 pt bold, double-spaced |
 | Level-1 heading (1. Introduction) | `##` | TNR 12 pt bold, before 240 twips, double-spaced, left-aligned |
 | Level-2 heading (2.1 …) | `###` | TNR 10.5 pt bold, before 240 twips, double-spaced, left-aligned |
+| Level-3 heading (3.1.1 …) | `####` | TNR 10.5 pt bold italic, before 240 twips, double-spaced, left-aligned (added 2026-12-05; the reference manuscript had no fourth level, italic distinguishes it from `###`) |
 
-Numbers are written inside the heading text (`## 1. Introduction`); Word auto-numbering is not used.
+Numbers are written inside the heading text (`## 1. Introduction`); Word auto-numbering is not used. The reference-fence heading is `References` for English builds and `参考文献` for Chinese builds.
 
 ## 4. Figures and captions
 
@@ -45,18 +47,21 @@ Numbers are written inside the heading text (`## 1. Introduction`); Word auto-nu
 - **First occurrence in body bold**: the **first** reference to each figure number in body text (`Fig. N` / `Figure N` / `Figs. N–M`) is bolded; later occurrences are not; a range `Figs. 4–6` counts as first occurrence of 4, 5 and 6. Table references are not bolded for now (enable if needed).
 - md style: the image line's alt stays empty (`![](./figures/xxx.png)`); the caption is a separate plain paragraph hand-written as `Figure N. ...`; the md needs **no** manual bolding anywhere (label bolding and first-occurrence bolding are both handled by the pipeline).
   The pipeline already disables implicit figures with `-f markdown-implicit_figures`, so alt text never becomes a duplicate caption.
+- Label variants recognised (2026-12-05): `Figure N.`, `Fig. N`, `Table N.`, and the Chinese forms `图 N` (bold label, no period) and `表 N.`; SI numbering `Fig. S1` / `图 S1` / `Table S1.` is recognised everywhere (captions, label bolding, first-occurrence bolding, equation numbers `(S1)`). First-occurrence bolding keys `S1` and `1` as different figures.
 
 ## 5. Tables and table captions
 
-- **Table captions**: one paragraph above the table, format `Table N. text`, same style as figure captions (9 pt, no indent).
-- **Tables**: full 0.5 pt single-line grid (tblBorders six sides single sz=4), cell margins 30 top/bottom / 80 left/right twips, text TNR 10.5 pt.
-- The reference manuscript itself has no tables; the grid rule is this project's own addition.
+- **Table captions**: one paragraph above the table, format `Table N. text`, same style as figure captions (9 pt, no indent), and it **keeps with the table** (`keepNext`, so the caption never stays behind on the previous page).
+- **Tables** (user ruling 2026-12-06, replacing the earlier full grid): horizontal rules only — top, bottom and between rows, 0.5 pt single (`w:left/right/insideV = nil`); cell text **and math runs** uniformly 9 pt (小五, sz=18); cell paragraphs single-spaced with no before/after spacing; cell margins 30 top/bottom / 80 left/right twips. **Column widths are fitted to content by the pipeline** (`fit_table_widths`, user request 2026-12-06 "列与列分布均匀"): per column, hard = longest unbreakable token (data cells never wrap), want = min(content width, 3.2 cm) + margins; when the columns leave spare room the spare is split equally across columns (widths converge), when they overflow only the soft part is shrunk; the table is written as fixed layout with `tblW` 8306 dxa, matching `gridCol`s and a `tcW` in every cell (pandoc's self-closing `<w:tcPr />` is replaced, never duplicated). The md separator-line dash counts no longer influence widths. **Spacing after tables** (user request 2026-12-06 "表格和文本段之间的距离太窄", refined the same day: the caption's own before/after spacing must stay untouched): the first paragraph after a table (unless it is a heading) gets `before=200` twips on top of the body double spacing (`table_spacing`, knob `TBL_GAP_AFTER`); the caption keeps the plain body spacing above and below.
+- The reference manuscript itself has no tables; the table rules are this project's own addition.
 
 ## 6. Equations
 
 - Display equations: Word-native OMML (Cambria Math); **equation centered, number `(n)` flush right** — implemented with paragraph tab stops (center tab 4153 twips, right tab 8306 twips), equation and number separated by a tab, paragraph left-aligned. The pipeline strips pandoc's `oMathPara` wrapper (down to bare `m:oMath`, matching the reference manuscript) and extracts the number from inside the math into a TNR 10.5 pt text run at the right tab.
 - The md source keeps the standard LaTeX `\tag{n}`; the pipeline performs "number extraction + tab-stop layout" automatically at generation time (pandoc silently drops `\tag`, so it can never be relied on directly).
-- Inline math `$...$` follows the body text, no special handling (captions are the exception, see §4).
+- Inline math `$...$` follows the body text, no special handling (captions are the exception, see §4). One exception: the Gordon–Schowalter square `\overset{\square}{…}` — pandoc emits U+25AB (white **small** square), which looks tiny in Word; the pipeline swaps it for U+25A1 and sets that limit run to 14 pt (`SQ_SZ_PT2 = 28`, one knob to enlarge further).
+- **Keep-together rules** (user ruling 2026-12-06, all automatic): a figure paragraph carries `keepNext` so it never separates from its caption; every caption carries `keepLines` (no caption split across pages) and table captions additionally `keepNext`; every table row carries `cantSplit`, and all paragraphs of every row except the last carry `keepNext`, so a table stays on one page together with its caption. Long tables (more than one page) would need this relaxed per table — none so far. Image paragraphs use single line spacing with no before/after spacing (double spacing would make the line twice the image height and push the caption to the next page).
+- **Landscape full-page figure** (user ruling 2026-12-06): mark the image in md with `{.landscape}`, e.g. `![](./figures/云图阵列_eps05.png){.landscape}`. The pipeline then (1) rotates the media file itself 90° counter-clockwise (lossless PNG, DPI kept — the source file is a landscape figure saved rotated clockwise), (2) sizes it to the landscape text box (width ≤ 24.6 cm, height ≤ 11.6 cm so the caption fits underneath), and (3) wraps image + caption in their own landscape section: a **1 pt empty paragraph carrying the portrait `sectPr` is inserted before the image, and a 1 pt empty paragraph carrying the landscape `sectPr` after the caption** (never on a text paragraph: Word treats the last line of a paragraph that holds a section break as a non-final line and justifies it — user report 2026-12-06); landscape page = A4 16838 × 11906, margins rotated: top/bottom 1800, left/right 1440. Result: one landscape A4 page with the figure on top and its caption below, text resumes on the next portrait page. The marker is stripped before pandoc; the md stays readable.
 - Equation fonts must stay Cambria Math; any document-wide font replacement skips `<m:oMath>` regions.
 
 ## 7. Generation pipeline
@@ -76,7 +81,7 @@ python <skill-path>\scripts\_fix_docx_format.py target.docx
 
 ## 8. Verification checklist (auto-checked after every build)
 
-The counts below are a snapshot from one real manuscript's build.
+The counts below are a snapshot from one real manuscript's build. Since 2026-12-05 the gate derives the expected counts from the md being built (captions = bold-start caption lines + `Table/表 N.` lines, display equations = `$$` pairs, numbers = `\tag{`), adds two checks — eastAsia font matches the build language, `Heading4` styled when the md has `####` — and fails when an equation paragraph carries body text beside the number (insert a blank line after the closing `$$` in the md).
 
 - [x] XML well-formed (minidom parses) + pandoc read-back parses
 - [x] all 9 images centered
